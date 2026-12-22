@@ -7,27 +7,16 @@ interface SocketContextValue {
   connected: boolean;
   gamertag: string;
   setGamertag: (name: string) => void;
-  avatar: string;
-  setAvatar: (avatar: string) => void;
 }
 
 const SocketContext = createContext<SocketContextValue | undefined>(undefined);
 
 const GAMERTAG_KEY = 'blind_cards_gamertag';
-const AVATAR_KEY = 'blind_cards_avatar';
-
-export const AVATAR_OPTIONS = [
-  '🙂', '😎', '🤠', '🥸', '🤡', '👻', '🐱', '🐶',
-  '🦊', '🐼', '🐸', '🐵', '🦄', '🐲', '🤖', '👽',
-];
 
 export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [connected, setConnected] = useState(socket.connected);
   const [gamertag, setGamertagState] = useState<string>(
     () => localStorage.getItem(GAMERTAG_KEY) || ''
-  );
-  const [avatar, setAvatarState] = useState<string>(
-    () => localStorage.getItem(AVATAR_KEY) || AVATAR_OPTIONS[0]
   );
 
   useEffect(() => {
@@ -48,13 +37,8 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setGamertagState(name);
   };
 
-  const setAvatar = (newAvatar: string) => {
-    localStorage.setItem(AVATAR_KEY, newAvatar);
-    setAvatarState(newAvatar);
-  };
-
   return (
-    <SocketContext.Provider value={{ socket, connected, gamertag, setGamertag, avatar, setAvatar }}>
+    <SocketContext.Provider value={{ socket, connected, gamertag, setGamertag }}>
       {children}
     </SocketContext.Provider>
   );

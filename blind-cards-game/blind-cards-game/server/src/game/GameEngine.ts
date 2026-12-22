@@ -21,32 +21,19 @@ function generateRoomCode(): string {
   return code;
 }
 
-export interface ResolveGuessResult {
-  room: RoomState;
-  newCard: Card | null;
-  lifeLost: boolean;
-  targetLivesRemaining: number;
-  eliminated: boolean;
-  gameOver: boolean;
-  winnerId: string | null;
-}
-
 class GameEngineClass {
   private rooms: Map<string, RoomState> = new Map();
 
-  createRoom(config: RoomConfig, hostId: string, hostGamertag: string, hostAvatar: string): RoomState {
+  createRoom(config: RoomConfig, hostId: string, hostGamertag: string): RoomState {
     const id = uuidv4();
     const code = generateRoomCode();
 
     const host: Player = {
       id: hostId,
       gamertag: hostGamertag,
-      avatar: hostAvatar || '🙂',
       isHost: true,
       card: null,
       guessedCount: 0,
-      lives: config.livesPerPlayer,
-      eliminated: false,
       connected: true,
     };
 
@@ -82,7 +69,7 @@ class GameEngineClass {
     );
   }
 
-  joinRoom(roomId: string, playerId: string, gamertag: string, avatar: string): RoomState {
+  joinRoom(roomId: string, playerId: string, gamertag: string): RoomState {
     const room = this.mustGetRoom(roomId);
     if (room.status !== 'lobby') {
       throw new Error('La partida ya comenzó.');
@@ -98,12 +85,9 @@ class GameEngineClass {
     room.players.push({
       id: playerId,
       gamertag,
-      avatar: avatar || '🙂',
       isHost: false,
       card: null,
       guessedCount: 0,
-      lives: room.config.livesPerPlayer,
-      eliminated: false,
       connected: true,
     });
     return room;
@@ -118,6 +102,7 @@ class GameEngineClass {
         room.players.splice(idx, 1);
       } else {
         room.players[idx].connected = false;
+        if (room.currentTurnPlayerId === playerId) this.nextTurn(room);
       }
 
       const wasHost = room.hostId === playerId;
@@ -146,7 +131,7 @@ class GameEngineClass {
     const baseDeck =
       room.config.deckType === 'custom' && room.config.customDeck
         ? buildDeckFromDefinition(room.config.customDeck)
-        : buildStandardDeck(room.config.includeFaceCards);
+        : buildStandardDeck();
 
     room.drawPile = shuffle(baseDeck);
     room.discardPile = [];
@@ -154,59 +139,46 @@ class GameEngineClass {
     for (const player of room.players) {
       player.card = this.drawFromPile(room);
       player.guessedCount = 0;
-      player.lives = room.config.livesPerPlayer;
-      player.eliminated = false;
     }
 
     room.status = 'in_progress';
     room.currentTurnPlayerId = room.players[0].id;
-    room.pendingGuess = null;
+    room.pendingGuess = { targetPlayerId: room.players[0].id };
 
     return room;
   }
 
-  /** El jugador activo selecciona un objetivo para preguntarle/darle pista. */
-  beginQuestion(roomId: string, activePlayerId: string, targetPlayerId: string): RoomState {
-    const room = this.mustGetRoom(roomId);
-    this.assertTurn(room, activePlayerId);
-    const target = room.players.find((p) => p.id === targetPlayerId);
-    if (!target) {
-      throw new Error('Jugador objetivo inválido.');
+  /** Pasa automáticamente al siguiente jugador conectado, en orden de mesa. */
+  private nextTurn(room: RoomState) {
+    const start = room.players.findIndex((p) => p.id === room.currentTurnPlayerId);
+    for (let i = 1; i <= room.players.length; i++) {
+      const p = room.players[(start + i) % room.players.length];
+      if (p.connected) {
+        room.currentTurnPlayerId = p.id;
+        room.pendingGuess = { targetPlayerId: p.id };
+        return;
+      }
     }
-    if (target.eliminated) {
-      throw new Error('Ese jugador ya fue eliminado.');
-    }
-    if (targetPlayerId === activePlayerId) {
-      throw new Error('No podés preguntarte a vos mismo.');
-    }
-    room.pendingGuess = { targetPlayerId };
-    return room;
   }
 
-  /**
-   * El jugador activo resuelve si el oponente adivinó o no.
-   * - Adivinó: se descarta su carta, roba una nueva, el turno sigue en su definición de variante (por defecto, retiene el jugador activo).
-   * - No adivinó: pierde una vida. Si llega a 0, queda eliminado. El turno pasa a quien intentó adivinar (o al siguiente jugador vivo si fue eliminado).
-   */
+  /** Otro jugador marca si quien está en turno acertó su carta. Si falla, conserva la misma carta. */
   resolveGuess(
     roomId: string,
-    activePlayerId: string,
+    judgeId: string,
     targetPlayerId: string,
     guessedCorrectly: boolean
-  ): ResolveGuessResult {
+  ): { room: RoomState; newCard: Card | null; gameOver: boolean } {
     const room = this.mustGetRoom(roomId);
-    this.assertTurn(room, activePlayerId);
-
-    if (!room.pendingGuess || room.pendingGuess.targetPlayerId !== targetPlayerId) {
-      throw new Error('No hay una adivinanza pendiente para ese jugador.');
+    if (room.status !== 'in_progress') throw new Error('La partida no está en curso.');
+    if (!room.players.some((p) => p.id === judgeId) || judgeId === targetPlayerId) {
+      throw new Error('No podés calificar esta respuesta.');
     }
+    if (room.currentTurnPlayerId !== targetPlayerId) throw new Error('Ese turno ya terminó.');
 
     const targetPlayer = room.players.find((p) => p.id === targetPlayerId);
     if (!targetPlayer) throw new Error('Jugador objetivo no encontrado.');
 
     let newCard: Card | null = null;
-    let lifeLost = false;
-    let eliminated = false;
 
     if (guessedCorrectly) {
       if (targetPlayer.card) {
@@ -215,82 +187,27 @@ class GameEngineClass {
       newCard = this.drawFromPile(room);
       targetPlayer.card = newCard;
       targetPlayer.guessedCount += 1;
-      room.currentTurnPlayerId = activePlayerId; // el activo retiene el turno
-    } else {
-      targetPlayer.lives = Math.max(0, targetPlayer.lives - 1);
-      lifeLost = true;
-      if (targetPlayer.lives === 0) {
-        targetPlayer.eliminated = true;
-        eliminated = true;
-      }
-      // El turno pasa a quien intentó adivinar; si quedó eliminado, pasa al siguiente jugador vivo.
-      room.currentTurnPlayerId = targetPlayer.eliminated
-        ? this.getNextAlivePlayerId(room, targetPlayerId)
-        : targetPlayerId;
     }
 
-    room.pendingGuess = null;
+    this.nextTurn(room);
 
-    const { gameOver, winnerId } = this.checkGameOver(room);
+    const gameOver = this.checkGameOver(room);
     if (gameOver) {
       room.status = 'finished';
     }
 
-    return {
-      room,
-      newCard,
-      lifeLost,
-      targetLivesRemaining: targetPlayer.lives,
-      eliminated,
-      gameOver,
-      winnerId,
-    };
+    return { room, newCard, gameOver };
   }
 
-  /** Busca, en orden, al siguiente jugador conectado y no eliminado a partir de uno dado. */
-  private getNextAlivePlayerId(room: RoomState, fromPlayerId: string): string | null {
-    const order = room.players;
-    const startIdx = order.findIndex((p) => p.id === fromPlayerId);
-    for (let step = 1; step <= order.length; step++) {
-      const candidate = order[(startIdx + step) % order.length];
-      if (candidate && !candidate.eliminated && candidate.connected) {
-        return candidate.id;
-      }
-    }
-    return null;
-  }
-
-  private checkGameOver(room: RoomState): { gameOver: boolean; winnerId: string | null } {
-    if (room.drawPile.length === 0) {
-      const leader = [...room.players].sort((a, b) => b.guessedCount - a.guessedCount)[0];
-      return { gameOver: true, winnerId: leader?.id ?? null };
-    }
-
-    const winnerByScore = room.players.find((p) => p.guessedCount >= room.config.winScore);
-    if (winnerByScore) {
-      return { gameOver: true, winnerId: winnerByScore.id };
-    }
-
-    const alivePlayers = room.players.filter((p) => !p.eliminated);
-    if (alivePlayers.length <= 1) {
-      return { gameOver: true, winnerId: alivePlayers[0]?.id ?? null };
-    }
-
-    return { gameOver: false, winnerId: null };
+  private checkGameOver(room: RoomState): boolean {
+    if (room.drawPile.length === 0) return true;
+    if (room.players.some((p) => p.guessedCount >= room.config.winScore)) return true;
+    return false;
   }
 
   private drawFromPile(room: RoomState): Card | null {
     if (room.drawPile.length === 0) return null;
     return room.drawPile.shift() ?? null;
-  }
-
-  private assertTurn(room: RoomState, playerId: string) {
-    if (room.status !== 'in_progress') {
-      throw new Error('La partida no está en curso.');
-    }
-    if (room.currentTurnPlayerId !== playerId) {
-      throw new Error('No es tu turno.');
-    }
   }
 
   private mustGetRoom(roomId: string): RoomState {
@@ -304,11 +221,8 @@ class GameEngineClass {
     const players: SanitizedPlayer[] = room.players.map((p) => ({
       id: p.id,
       gamertag: p.gamertag,
-      avatar: p.avatar,
       isHost: p.isHost,
       guessedCount: p.guessedCount,
-      lives: p.lives,
-      eliminated: p.eliminated,
       connected: p.connected,
       card: p.id === viewerId ? (p.card ? 'HIDDEN' : null) : p.card,
     }));
@@ -322,8 +236,6 @@ class GameEngineClass {
         privacy: room.config.privacy,
         deckType: room.config.deckType,
         winScore: room.config.winScore,
-        includeFaceCards: room.config.includeFaceCards,
-        livesPerPlayer: room.config.livesPerPlayer,
         hasCustomDeck: !!room.config.customDeck,
       },
       hostId: room.hostId,

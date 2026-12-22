@@ -9,17 +9,13 @@ interface CreateRoomPayload {
   deckType: 'standard' | 'custom';
   customDeck?: DeckDefinition;
   winScore?: number;
-  includeFaceCards?: boolean;
-  livesPerPlayer?: number;
   gamertag: string;
-  avatar?: string;
 }
 
 interface JoinRoomPayload {
   roomId?: string;
   code?: string;
   gamertag: string;
-  avatar?: string;
 }
 
 export function registerRoomHandlers(io: Server, socket: Socket) {
@@ -32,16 +28,9 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
         deckType: payload.deckType === 'custom' ? 'custom' : 'standard',
         customDeck: payload.deckType === 'custom' ? payload.customDeck : undefined,
         winScore: payload.winScore ?? 5,
-        includeFaceCards: payload.includeFaceCards !== false,
-        livesPerPlayer: clamp(payload.livesPerPlayer ?? 5, 3, 9),
       };
 
-      const room = GameEngine.createRoom(
-        config,
-        socket.id,
-        payload.gamertag || 'Jugador',
-        payload.avatar || '🙂'
-      );
+      const room = GameEngine.createRoom(config, socket.id, payload.gamertag || 'Jugador');
       socket.join(room.id);
 
       const state = GameEngine.sanitizeForPlayer(room, socket.id);
@@ -66,12 +55,7 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
         throw new Error('Sala no encontrada. Revisá el código o el ID.');
       }
 
-      const updated = GameEngine.joinRoom(
-        room.id,
-        socket.id,
-        payload.gamertag || 'Jugador',
-        payload.avatar || '🙂'
-      );
+      const updated = GameEngine.joinRoom(room.id, socket.id, payload.gamertag || 'Jugador');
       socket.join(updated.id);
 
       GameEngine.broadcastSanitizedState(io, updated.id);
@@ -101,18 +85,6 @@ export function registerRoomHandlers(io: Server, socket: Socket) {
       ack?.({ ok: false, message: errorMessage(err) });
       socket.emit('error:game_error', { message: errorMessage(err) });
     }
-  });
-
-  socket.on('room:leave', ({ roomId }: { roomId: string }, ack?: (res: any) => void) => {
-    const result = GameEngine.removePlayer(socket.id);
-    socket.leave(roomId);
-    if (result) {
-      GameEngine.broadcastSanitizedState(io, result.room.id);
-      io.emit('lobby:rooms_update', GameEngine.listPublicRooms().map((r) =>
-        GameEngine.sanitizeForPlayer(r, '')
-      ));
-    }
-    ack?.({ ok: true });
   });
 
   socket.on('disconnect', () => {

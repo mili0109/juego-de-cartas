@@ -11,7 +11,7 @@ interface AckResponse {
 }
 
 export function useGame() {
-  const { socket, gamertag, avatar } = useSocketContext();
+  const { socket, gamertag } = useSocketContext();
   const { room, setRoom } = useGameContext();
 
   const createRoom = useCallback(
@@ -22,41 +22,39 @@ export function useGame() {
       deckType: DeckType;
       customDeck?: DeckDefinition;
       winScore?: number;
-      includeFaceCards?: boolean;
-      livesPerPlayer?: number;
     }) => {
       return new Promise<AckResponse>((resolve) => {
-        socket.emit('room:create', { ...opts, gamertag, avatar }, (res: AckResponse) => {
+        socket.emit('room:create', { ...opts, gamertag }, (res: AckResponse) => {
           if (res.ok && res.room) setRoom(res.room);
           resolve(res);
         });
       });
     },
-    [socket, gamertag, avatar, setRoom]
+    [socket, gamertag, setRoom]
   );
 
   const joinRoomByCode = useCallback(
     (code: string) => {
       return new Promise<AckResponse>((resolve) => {
-        socket.emit('room:join', { code, gamertag, avatar }, (res: AckResponse) => {
+        socket.emit('room:join', { code, gamertag }, (res: AckResponse) => {
           if (res.ok && res.room) setRoom(res.room);
           resolve(res);
         });
       });
     },
-    [socket, gamertag, avatar, setRoom]
+    [socket, gamertag, setRoom]
   );
 
   const joinRoomById = useCallback(
     (roomId: string) => {
       return new Promise<AckResponse>((resolve) => {
-        socket.emit('room:join', { roomId, gamertag, avatar }, (res: AckResponse) => {
+        socket.emit('room:join', { roomId, gamertag }, (res: AckResponse) => {
           if (res.ok && res.room) setRoom(res.room);
           resolve(res);
         });
       });
     },
-    [socket, gamertag, avatar, setRoom]
+    [socket, gamertag, setRoom]
   );
 
   const listPublicRooms = useCallback(() => {
@@ -71,14 +69,6 @@ export function useGame() {
     if (!room) return;
     socket.emit('game:start', { roomId: room.id });
   }, [socket, room]);
-
-  const askOpponent = useCallback(
-    (targetPlayerId: string) => {
-      if (!room) return;
-      socket.emit('turn:action', { roomId: room.id, targetPlayerId });
-    },
-    [socket, room]
-  );
 
   const resolveGuess = useCallback(
     (targetPlayerId: string, guessedCorrectly: boolean) => {
@@ -96,12 +86,6 @@ export function useGame() {
     [socket, room, gamertag]
   );
 
-  const leaveRoom = useCallback(() => {
-    if (!room) return;
-    socket.emit('room:leave', { roomId: room.id });
-    setRoom(null);
-  }, [socket, room, setRoom]);
-
   return {
     room,
     createRoom,
@@ -109,9 +93,7 @@ export function useGame() {
     joinRoomById,
     listPublicRooms,
     startGame,
-    askOpponent,
     resolveGuess,
     sendChatMessage,
-    leaveRoom,
   };
 }

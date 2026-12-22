@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import { useGame } from '../../hooks/useGame';
 import { uploadCustomDeck } from '../../services/api';
 import { DeckDefinition } from '../../types';
-
-const LIVES_OPTIONS = [3, 4, 5, 6, 7, 8, 9];
+import { Card3D } from '../Table/Card3D';
 
 export const CreateRoomForm: React.FC = () => {
   const { createRoom } = useGame();
@@ -12,8 +11,7 @@ export const CreateRoomForm: React.FC = () => {
   const [privacy, setPrivacy] = useState<'public' | 'private'>('public');
   const [isCustomDeck, setIsCustomDeck] = useState(false);
   const [deckFile, setDeckFile] = useState<File | null>(null);
-  const [includeFaceCards, setIncludeFaceCards] = useState(true);
-  const [livesPerPlayer, setLivesPerPlayer] = useState(5);
+  const [customDeck, setCustomDeck] = useState<DeckDefinition | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,10 +25,11 @@ export const CreateRoomForm: React.FC = () => {
 
       if (isCustomDeck) {
         if (!deckFile) {
-          throw new Error('Subí un archivo ZIP con tu mazo personalizado o spritesheet de Balatro.');
+          throw new Error('Subí un archivo ZIP con tu mazo personalizado.');
         }
         const uploaded = await uploadCustomDeck(deckFile);
         deckToUse = uploaded.deck as unknown as DeckDefinition;
+        setCustomDeck(deckToUse);
       }
 
       const res = await createRoom({
@@ -39,8 +38,6 @@ export const CreateRoomForm: React.FC = () => {
         privacy,
         deckType: isCustomDeck ? 'custom' : 'standard',
         customDeck: deckToUse,
-        includeFaceCards,
-        livesPerPlayer,
       });
 
       if (!res.ok) {
@@ -54,7 +51,7 @@ export const CreateRoomForm: React.FC = () => {
   };
 
   return (
-    <form onSubmit={handleCreate} className="space-y-4 bg-panel p-6 rounded-xl">
+    <form onSubmit={handleCreate} className="space-y-4 bg-slate-800 p-6 rounded-xl">
       <h2 className="text-lg font-semibold">Crear Sala</h2>
 
       <div>
@@ -84,32 +81,12 @@ export const CreateRoomForm: React.FC = () => {
       </div>
 
       <div>
-        <label className="block text-sm mb-1">
-          Vidas por jugador <span className="text-slate-400">(para adivinar su carta)</span>
-        </label>
-        <div className="flex flex-wrap gap-2">
-          {LIVES_OPTIONS.map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => setLivesPerPlayer(n)}
-              className={`w-10 h-10 rounded-lg font-medium transition-colors ${
-                livesPerPlayer === n ? 'bg-emerald-600' : 'bg-slate-700 hover:bg-slate-600'
-              }`}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
         <label className="block text-sm mb-1">Privacidad</label>
-        <div className="flex gap-2">
+        <div className="seg">
           <button
             type="button"
             onClick={() => setPrivacy('public')}
-            className={`flex-1 rounded-lg py-2 transition-colors ${
+            className={`flex-1 rounded-lg py-2 ${
               privacy === 'public' ? 'bg-emerald-600' : 'bg-slate-700'
             }`}
           >
@@ -118,7 +95,7 @@ export const CreateRoomForm: React.FC = () => {
           <button
             type="button"
             onClick={() => setPrivacy('private')}
-            className={`flex-1 rounded-lg py-2 transition-colors ${
+            className={`flex-1 rounded-lg py-2 ${
               privacy === 'private' ? 'bg-emerald-600' : 'bg-slate-700'
             }`}
           >
@@ -129,77 +106,37 @@ export const CreateRoomForm: React.FC = () => {
 
       <div>
         <label className="block text-sm mb-1">Tipo de Baraja</label>
-        <div className="flex gap-2">
+        <div className="seg">
           <button
             type="button"
             onClick={() => setIsCustomDeck(false)}
-            className={`flex-1 rounded-lg py-2 transition-colors ${
-              !isCustomDeck ? 'bg-emerald-600' : 'bg-slate-700'
-            }`}
+            className={`flex-1 rounded-lg py-2 ${!isCustomDeck ? 'bg-emerald-600' : 'bg-slate-700'}`}
           >
             Póquer Regular
           </button>
           <button
             type="button"
             onClick={() => setIsCustomDeck(true)}
-            className={`flex-1 rounded-lg py-2 transition-colors ${
-              isCustomDeck ? 'bg-emerald-600' : 'bg-slate-700'
-            }`}
+            className={`flex-1 rounded-lg py-2 ${isCustomDeck ? 'bg-emerald-600' : 'bg-slate-700'}`}
           >
             Personalizada
           </button>
         </div>
 
         {isCustomDeck && (
-          <div className="mt-2 space-y-2">
-            <input
-              type="file"
-              accept=".zip"
-              onChange={(e) => setDeckFile(e.target.files?.[0] ?? null)}
-              className="w-full text-sm"
-            />
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Aceptamos dos formatos de ZIP:{' '}
-              <strong className="text-slate-100">deck.json + carpeta cards/</strong> (formato clásico), o{' '}
-              <strong className="text-slate-100">un spritesheet PNG estilo Balatro</strong> — subí
-              directamente el archivo de textura de tu mod/pack de Balatro (grilla de 13x4, 71x95px por
-              carta) y lo recortamos solos. Si tu pack usa otra grilla, incluí un{' '}
-              <code className="bg-black/40 px-1 rounded">manifest.json</code> en el ZIP con{' '}
-              <code className="bg-black/40 px-1 rounded">columns</code>,{' '}
-              <code className="bg-black/40 px-1 rounded">rows</code>,{' '}
-              <code className="bg-black/40 px-1 rounded">cardWidth</code> y{' '}
-              <code className="bg-black/40 px-1 rounded">cardHeight</code>.
-            </p>
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between gap-3 bg-slate-700/60 rounded-lg px-3 py-2.5">
-        <div>
-          <p className="text-sm font-medium leading-tight">Jugar con figuras (J, Q, K, A)</p>
-          <p className="text-xs text-slate-300 leading-tight">
-            Desactivalo para jugar solo con cartas numéricas (2-10)
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={includeFaceCards}
-          onClick={() => setIncludeFaceCards((v) => !v)}
-          className="relative inline-flex shrink-0 items-center w-12 h-7 rounded-full p-0 border-0 transition-colors duration-200"
-          style={{ backgroundColor: includeFaceCards ? '#059669' : '#64748b' }}
-        >
-          <span
-            className="absolute rounded-full bg-white shadow transition-transform duration-200"
-            style={{
-              width: 20,
-              height: 20,
-              top: 4,
-              left: 4,
-              transform: includeFaceCards ? 'translateX(20px)' : 'translateX(0)',
-            }}
+          <input
+            type="file"
+            accept=".zip"
+            onChange={(e) => setDeckFile(e.target.files?.[0] ?? null)}
+            className="mt-2 w-full min-w-0 text-sm"
           />
-        </button>
+        )}
+
+        <div className="flex justify-center gap-4 pt-4">
+          <Card3D card={{ id: 'a', suit: 'spades', value: 1 }} />
+          <Card3D card={{ id: 'k', suit: 'hearts', value: 13 }} delay={1.5} />
+          <Card3D delay={3} />
+        </div>
       </div>
 
       {error && <p className="text-red-400 text-sm">{error}</p>}
@@ -207,7 +144,7 @@ export const CreateRoomForm: React.FC = () => {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-emerald-600 py-2 font-medium hover:bg-emerald-500 disabled:opacity-50 transition-colors"
+        className="w-full rounded-lg bg-emerald-600 py-2 font-medium hover:bg-emerald-500 disabled:opacity-50"
       >
         {loading ? 'Creando...' : 'Crear Sala'}
       </button>

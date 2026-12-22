@@ -20,12 +20,9 @@ export type RoomStatus = 'lobby' | 'in_progress' | 'finished';
 export interface SanitizedPlayer {
   id: string;
   gamertag: string;
-  avatar: string;
   isHost: boolean;
   card: Card | 'HIDDEN' | null;
   guessedCount: number;
-  lives: number;
-  eliminated: boolean;
   connected: boolean;
 }
 
@@ -38,8 +35,6 @@ export interface SanitizedRoomState {
     privacy: RoomPrivacy;
     deckType: DeckType;
     winScore: number;
-    includeFaceCards: boolean;
-    livesPerPlayer: number;
     hasCustomDeck: boolean;
   };
   hostId: string;
@@ -60,6 +55,4 @@ export interface GameOverStanding {
   id: string;
   gamertag: string;
   guessedCount: number;
-  lives: number;
-  eliminated: boolean;
 }

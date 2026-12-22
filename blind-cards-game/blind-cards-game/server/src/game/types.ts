@@ -18,12 +18,9 @@ export type DeckType = 'standard' | 'custom';
 export interface Player {
   id: string; // socket.id
   gamertag: string;
-  avatar: string; // emoji de avatar elegido
   isHost: boolean;
   card: Card | null; // carta real en el servidor (nunca se envía al dueño)
   guessedCount: number;
-  lives: number; // vidas restantes para adivinar su propia carta
-  eliminated: boolean; // true cuando se queda sin vidas
   connected: boolean;
 }
 
@@ -38,8 +35,6 @@ export interface RoomConfig {
   deckType: DeckType;
   customDeck?: DeckDefinition;
   winScore: number; // límite de cartas adivinadas para ganar
-  includeFaceCards: boolean; // si es false, se excluyen J, Q, K y As del mazo estándar
-  livesPerPlayer: number; // 3-9, vidas iniciales de cada jugador
 }
 
 export interface RoomState {
@@ -60,12 +55,9 @@ export interface RoomState {
 export interface SanitizedPlayer {
   id: string;
   gamertag: string;
-  avatar: string;
   isHost: boolean;
   card: Card | 'HIDDEN' | null;
   guessedCount: number;
-  lives: number;
-  eliminated: boolean;
   connected: boolean;
 }
 

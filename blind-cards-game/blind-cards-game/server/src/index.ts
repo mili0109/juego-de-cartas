@@ -13,18 +13,10 @@ import { registerGameHandlers } from './sockets/gameHandler';
 import { registerChatHandlers } from './sockets/chatHandler';
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4000;
-
-// CLIENT_ORIGIN admite una o varias URLs separadas por coma
-// (útil para permitir localhost en desarrollo + el dominio de producción a la vez)
-const ALLOWED_ORIGINS = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
-
-const corsOptions = { origin: ALLOWED_ORIGINS, methods: ['GET', 'POST'] };
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 const app = express();
-app.use(cors(corsOptions));
+app.use(cors({ origin: CLIENT_ORIGIN }));
 app.use(express.json());
 
 // Sirve las imágenes de mazos personalizados ya extraídos
@@ -41,7 +33,9 @@ app.get('/api/health', (_req, res) => {
 
 // --- Servidor HTTP + Socket.io ---
 const httpServer = http.createServer(app);
-const io = new Server(httpServer, { cors: corsOptions });
+const io = new Server(httpServer, {
+  cors: { origin: CLIENT_ORIGIN, methods: ['GET', 'POST'] },
+});
 
 io.on('connection', (socket) => {
   registerRoomHandlers(io, socket);
