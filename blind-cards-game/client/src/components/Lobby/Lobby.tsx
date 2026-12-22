@@ -14,7 +14,7 @@ export const Lobby: React.FC = () => {
   if (!gamertag) {
     return (
       <div className="max-w-sm mx-auto mt-24 bg-slate-800 p-6 rounded-xl space-y-4">
-        <h1 className="title text-center">Es un 10 pero en vez de brincar</h1>
+        <h1 className="title text-center">Es un 10 pero</h1>
         <p className="text-sm text-slate-400 text-center">Elegí tu gamertag para continuar</p>
         <input
           className="w-full rounded-lg bg-slate-700 px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500"
@@ -41,7 +41,7 @@ export const Lobby: React.FC = () => {
         >
           <span aria-hidden>←</span> Cambiar gamertag
         </button>
-        <h1 className="title">Es un 10 pero en vez de brincar</h1>
+        <h1 className="title">Es un 10 pero</h1>
         <span className="text-sm text-slate-400">Jugando como {gamertag}</span>
       </div>
 
