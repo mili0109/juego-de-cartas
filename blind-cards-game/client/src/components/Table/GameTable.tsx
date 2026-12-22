@@ -8,15 +8,13 @@ import { TextChat } from '../Chat/TextChat';
 import { VoiceChat } from '../Voice/VoiceChat';
 
 export const GameTable: React.FC = () => {
-  const { room, startGame, askOpponent, leaveRoom } = useGame();
+  const { room, startGame, leaveRoom } = useGame();
   const { socket } = useSocketContext();
   const { standings } = useGameContext();
 
   if (!room) return null;
 
   const isHost = room.hostId === socket.id;
-  const isMyTurn = room.currentTurnPlayerId === socket.id;
-  const canSelectTarget = isMyTurn && !room.pendingGuess;
 
   const handleLeave = () => {
     if (room.status === 'in_progress' && !window.confirm('¿Seguro que querés salir? La partida sigue sin vos.')) {
@@ -85,8 +83,6 @@ export const GameTable: React.FC = () => {
                 player={player}
                 isCurrentTurn={player.id === room.currentTurnPlayerId}
                 isSelf={player.id === socket.id}
-                isSelectable={canSelectTarget && player.id !== socket.id}
-                onSelect={() => askOpponent(player.id)}
               />
             ))}
           </div>
