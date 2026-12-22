@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useGame } from '../../hooks/useGame';
 import { uploadCustomDeck } from '../../services/api';
 import { DeckDefinition } from '../../types';
+import { Card3D } from '../Table/Card3D';
 
 export const CreateRoomForm: React.FC = () => {
   const { createRoom } = useGame();
@@ -81,7 +82,7 @@ export const CreateRoomForm: React.FC = () => {
 
       <div>
         <label className="block text-sm mb-1">Privacidad</label>
-        <div className="flex gap-2">
+        <div className="seg">
           <button
             type="button"
             onClick={() => setPrivacy('public')}
@@ -105,7 +106,7 @@ export const CreateRoomForm: React.FC = () => {
 
       <div>
         <label className="block text-sm mb-1">Tipo de Baraja</label>
-        <div className="flex gap-2">
+        <div className="seg">
           <button
             type="button"
             onClick={() => setIsCustomDeck(false)}
@@ -132,7 +133,7 @@ export const CreateRoomForm: React.FC = () => {
               type="file"
               accept=".zip"
               onChange={(e) => setDeckFile(e.target.files?.[0] ?? null)}
-              className="w-full text-sm"
+              className="w-full min-w-0 text-sm"
             />
             <p className="text-xs text-slate-400 leading-relaxed">
               Aceptamos dos formatos de ZIP:{' '}
@@ -148,6 +149,12 @@ export const CreateRoomForm: React.FC = () => {
             </p>
           </div>
         )}
+
+        <div className="flex justify-center gap-4 pt-4">
+          <Card3D card={{ id: 'a', suit: 'spades', value: 1 }} />
+          <Card3D card={{ id: 'k', suit: 'hearts', value: 13 }} delay={1.5} />
+          <Card3D delay={3} />
+        </div>
       </div>
 
       <div className="flex items-center justify-between bg-slate-700/60 rounded-lg px-3 py-2">
@@ -165,7 +172,7 @@ export const CreateRoomForm: React.FC = () => {
           }`}
         >
           <span
-            className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-transform ${
+            className={`absolute top-1 left-0 w-5 h-5 rounded-full bg-white transition-transform ${
               includeFaceCards ? 'translate-x-6' : 'translate-x-1'
             }`}
           />

@@ -71,14 +71,6 @@ export function useGame() {
     socket.emit('game:start', { roomId: room.id });
   }, [socket, room]);
 
-  const askOpponent = useCallback(
-    (targetPlayerId: string) => {
-      if (!room) return;
-      socket.emit('turn:action', { roomId: room.id, targetPlayerId });
-    },
-    [socket, room]
-  );
-
   const resolveGuess = useCallback(
     (targetPlayerId: string, guessedCorrectly: boolean) => {
       if (!room) return;
@@ -108,7 +100,6 @@ export function useGame() {
     joinRoomById,
     listPublicRooms,
     startGame,
-    askOpponent,
     resolveGuess,
     sendChatMessage,
     leaveRoom,
