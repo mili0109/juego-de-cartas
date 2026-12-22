@@ -22,7 +22,6 @@ export function useGame() {
       deckType: DeckType;
       customDeck?: DeckDefinition;
       winScore?: number;
-      includeFaceCards?: boolean;
     }) => {
       return new Promise<AckResponse>((resolve) => {
         socket.emit('room:create', { ...opts, gamertag }, (res: AckResponse) => {
@@ -71,14 +70,6 @@ export function useGame() {
     socket.emit('game:start', { roomId: room.id });
   }, [socket, room]);
 
-  const askOpponent = useCallback(
-    (targetPlayerId: string) => {
-      if (!room) return;
-      socket.emit('turn:action', { roomId: room.id, targetPlayerId });
-    },
-    [socket, room]
-  );
-
   const resolveGuess = useCallback(
     (targetPlayerId: string, guessedCorrectly: boolean) => {
       if (!room) return;
@@ -95,12 +86,6 @@ export function useGame() {
     [socket, room, gamertag]
   );
 
-  const leaveRoom = useCallback(() => {
-    if (!room) return;
-    socket.emit('room:leave', { roomId: room.id });
-    setRoom(null);
-  }, [socket, room, setRoom]);
-
   return {
     room,
     createRoom,
@@ -108,9 +93,7 @@ export function useGame() {
     joinRoomById,
     listPublicRooms,
     startGame,
-    askOpponent,
     resolveGuess,
     sendChatMessage,
-    leaveRoom,
   };
 }

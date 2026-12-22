@@ -102,6 +102,7 @@ class GameEngineClass {
         room.players.splice(idx, 1);
       } else {
         room.players[idx].connected = false;
+        if (room.currentTurnPlayerId === playerId) this.nextTurn(room);
       }
 
       const wasHost = room.hostId === playerId;
@@ -130,7 +131,7 @@ class GameEngineClass {
     const baseDeck =
       room.config.deckType === 'custom' && room.config.customDeck
         ? buildDeckFromDefinition(room.config.customDeck)
-        : buildStandardDeck(room.config.includeFaceCards);
+        : buildStandardDeck();
 
     room.drawPile = shuffle(baseDeck);
     room.discardPile = [];
@@ -142,42 +143,37 @@ class GameEngineClass {
 
     room.status = 'in_progress';
     room.currentTurnPlayerId = room.players[0].id;
-    room.pendingGuess = null;
+    room.pendingGuess = { targetPlayerId: room.players[0].id };
 
     return room;
   }
 
-  /** El jugador activo selecciona un objetivo para preguntarle/darle pista. */
-  beginQuestion(roomId: string, activePlayerId: string, targetPlayerId: string): RoomState {
-    const room = this.mustGetRoom(roomId);
-    this.assertTurn(room, activePlayerId);
-    if (!room.players.some((p) => p.id === targetPlayerId)) {
-      throw new Error('Jugador objetivo inválido.');
+  /** Pasa automáticamente al siguiente jugador conectado, en orden de mesa. */
+  private nextTurn(room: RoomState) {
+    const start = room.players.findIndex((p) => p.id === room.currentTurnPlayerId);
+    for (let i = 1; i <= room.players.length; i++) {
+      const p = room.players[(start + i) % room.players.length];
+      if (p.connected) {
+        room.currentTurnPlayerId = p.id;
+        room.pendingGuess = { targetPlayerId: p.id };
+        return;
+      }
     }
-    if (targetPlayerId === activePlayerId) {
-      throw new Error('No podés preguntarte a vos mismo.');
-    }
-    room.pendingGuess = { targetPlayerId };
-    return room;
   }
 
-  /**
-   * El jugador activo resuelve si el oponente adivinó o no.
-   * - Adivinó: se descarta su carta, roba una nueva, el turno sigue en su definición de variante (por defecto, retiene el jugador activo).
-   * - No adivinó: el turno pasa al jugador que intentó adivinar.
-   */
+  /** Otro jugador marca si quien está en turno acertó su carta. Si falla, conserva la misma carta. */
   resolveGuess(
     roomId: string,
-    activePlayerId: string,
+    judgeId: string,
     targetPlayerId: string,
     guessedCorrectly: boolean
   ): { room: RoomState; newCard: Card | null; gameOver: boolean } {
     const room = this.mustGetRoom(roomId);
-    this.assertTurn(room, activePlayerId);
-
-    if (!room.pendingGuess || room.pendingGuess.targetPlayerId !== targetPlayerId) {
-      throw new Error('No hay una adivinanza pendiente para ese jugador.');
+    if (room.status !== 'in_progress') throw new Error('La partida no está en curso.');
+    if (!room.players.some((p) => p.id === judgeId) || judgeId === targetPlayerId) {
+      throw new Error('No podés calificar esta respuesta.');
     }
+    if (room.currentTurnPlayerId !== targetPlayerId) throw new Error('Ese turno ya terminó.');
 
     const targetPlayer = room.players.find((p) => p.id === targetPlayerId);
     if (!targetPlayer) throw new Error('Jugador objetivo no encontrado.');
@@ -191,12 +187,9 @@ class GameEngineClass {
       newCard = this.drawFromPile(room);
       targetPlayer.card = newCard;
       targetPlayer.guessedCount += 1;
-      room.currentTurnPlayerId = activePlayerId; // el activo retiene el turno
-    } else {
-      room.currentTurnPlayerId = targetPlayerId; // el turno pasa a quien intentó adivinar
     }
 
-    room.pendingGuess = null;
+    this.nextTurn(room);
 
     const gameOver = this.checkGameOver(room);
     if (gameOver) {
@@ -215,15 +208,6 @@ class GameEngineClass {
   private drawFromPile(room: RoomState): Card | null {
     if (room.drawPile.length === 0) return null;
     return room.drawPile.shift() ?? null;
-  }
-
-  private assertTurn(room: RoomState, playerId: string) {
-    if (room.status !== 'in_progress') {
-      throw new Error('La partida no está en curso.');
-    }
-    if (room.currentTurnPlayerId !== playerId) {
-      throw new Error('No es tu turno.');
-    }
   }
 
   private mustGetRoom(roomId: string): RoomState {
@@ -252,7 +236,6 @@ class GameEngineClass {
         privacy: room.config.privacy,
         deckType: room.config.deckType,
         winScore: room.config.winScore,
-        includeFaceCards: room.config.includeFaceCards,
         hasCustomDeck: !!room.config.customDeck,
       },
       hostId: room.hostId,
